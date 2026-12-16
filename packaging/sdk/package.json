@@ -1,0 +1,59 @@
+{
+  "name": "@archon/sdk",
+  "version": "0.0.0",
+  "description": "ARCHON SDK: upload with background, server or in-browser compression, and play stored files, from any web or mobile app. Web components, HTTP client and archive codec, without dependencies.",
+  "type": "module",
+  "main": "./archon-client.js",
+  "module": "./archon-client.js",
+  "types": "./types/archon-client.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/archon-client.d.ts",
+      "default": "./archon-client.js"
+    },
+    "./elements": {
+      "types": "./types/archon-elements.d.ts",
+      "default": "./archon-elements.js"
+    },
+    "./codec": {
+      "types": "./types/archon.d.ts",
+      "default": "./archon.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "archon-client.js",
+    "archon-elements.js",
+    "archon.js",
+    "zstd.js",
+    "lzma.js",
+    "types/",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "./archon-elements.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "archon",
+    "compression",
+    "upload",
+    "video",
+    "player",
+    "web-components",
+    "custom-elements",
+    "zstd",
+    "lzma"
+  ],
+  "homepage": "https://github.com/ivan-14-dev/archon-core",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivan-14-dev/archon-core.git",
+    "directory": "packaging/sdk"
+  },
+  "bugs": "https://github.com/ivan-14-dev/archon-core/issues",
+  "license": "Apache-2.0"
+}

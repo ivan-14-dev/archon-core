@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "archon-core"
+version = "2.6.0"
+description = "ARCHON core: lossless block-based archives with strict integrity validation (format, codec, CLI)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "BAYIGA BOGMIS Ivan" }]
+keywords = ["compression", "archive", "zstd", "lzma", "integrity", "streaming"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: System :: Archiving :: Compression",
+]
+dependencies = [
+    "click==8.3.0",
+    # zstd block codec; Python 3.14+ has it in the standard library (compression.zstd)
+    "backports.zstd==1.8.1; python_version < '3.14'",
+]
+
+[project.urls]
+Source = "https://github.com/ivan-14-dev/archon-core"
+Releases = "https://github.com/baysiva/archon-releases"
+
+[project.scripts]
+archon = "archon.cli.archon_cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["archon*"]
+exclude = ["archon.tests*", "archon.web*"]
+namespaces = true

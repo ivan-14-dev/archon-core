@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Page d'une application qui intègre ARCHON : envoi (compression au choix),
+  liste des fichiers de l'utilisateur et lecteur, avec le style de l'application.
+
+  Servie par ../node/server.mjs (qui remplace l'adresse d'exemple du service
+  et le préfixe d'exemple par les vrais, selon l'utilisateur connecté), ou copiée telle quelle
+  dans n'importe quel site : seule la route /api/archon-token est à fournir.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes vidéos</title>
+  <script type="module" src="https://archon.example.com/sdk/archon-elements.js"></script>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    #log { font: 12px ui-monospace, monospace; background: #f3f4f6; padding: .75rem; border-radius: 8px;
+           max-height: 160px; overflow: auto; white-space: pre-wrap; }
+
+    /* Le style ARCHON suit celui de l'application : variables CSS... */
+    archon-uploader, archon-files, archon-player {
+      --archon-accent: #7c3aed; --archon-radius: 12px; --archon-font: inherit;
+    }
+    /* ...et parties internes (::part) */
+    archon-uploader::part(dropzone) { min-height: 140px; border-style: solid; background: #faf5ff; }
+    archon-player::part(media) { aspect-ratio: 16 / 9; background: #000; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mes vidéos</h1>
+    <label>Compression
+      <select id="compression">
+        <option value="background">en arrière-plan (réponse immédiate)</option>
+        <option value="server">par le serveur, pendant l'envoi</option>
+        <option value="client">dans le navigateur (moins de données envoyées)</option>
+      </select>
+    </label>
+  </header>
+
+  <archon-uploader id="uploader" server="https://archon.example.com" token-url="/api/archon-token"
+                   compression="background" prefix="user-42-" accept="video/*,audio/*,image/*,application/pdf"
+                   max-size="2G" multiple wait lang="fr">
+    <span slot="icon" aria-hidden="true">🎬</span>
+    Déposez vos vidéos ici
+  </archon-uploader>
+
+  <div class="grid">
+    <archon-files id="files" server="https://archon.example.com" token-url="/api/archon-token"
+                  pattern="user-42-*" player="player" columns="name size stored" lang="fr"></archon-files>
+    <archon-player id="player" server="https://archon.example.com" token-url="/api/archon-token"
+                   controls download lang="fr">
+      <p slot="placeholder">Choisissez un fichier dans la liste.</p>
+    </archon-player>
+  </div>
+
+  <h2>Événements</h2>
+  <div id="log" aria-live="polite"></div>
+
+  <script type="module">
+    const log = (text) => { document.getElementById("log").textContent += `${new Date().toLocaleTimeString()}  ${text}\n`; };
+    const uploader = document.getElementById("uploader");
+    document.getElementById("compression").addEventListener("change", (event) => {
+      uploader.setAttribute("compression", event.target.value);
+    });
+    // Les noms stockés sont plats : "user-42-" + nom du fichier, sans "/".
+    uploader.rename = (file) => file.name.replace(/[\\/:*?"<>|]/g, "_");
+    document.addEventListener("archon-upload-start", (e) => log(`envoi de ${e.detail.name}`));
+    document.addEventListener("archon-job", (e) => log(`tâche ${e.detail.job.id} : ${e.detail.job.status}`));
+    document.addEventListener("archon-uploaded", (e) => {
+      const { name, size, stored_size } = e.detail.result;
+      log(`stocké ${name} : ${size} → ${stored_size} octets`);  // la liste se met à jour seule
+    });
+    document.addEventListener("archon-error", (e) => log(`erreur : ${e.detail.error.message}`));
+  </script>
+</body>
+</html>
