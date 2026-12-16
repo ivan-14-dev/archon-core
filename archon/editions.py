@@ -141,6 +141,9 @@ def require(feature, what=None):
 def describe():
     """JSON-ready summary of the installed edition."""
     installed = edition()
+    from .core import native
+
     return {"edition": installed.name, "distribution": installed.distribution,
             "description": installed.description,
-            "features": [name for name in FEATURES if has(name)]}
+            "features": [name for name in FEATURES if has(name)],
+            "native": native.describe()}

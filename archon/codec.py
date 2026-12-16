@@ -23,13 +23,12 @@ complete before ``flush()`` succeeds or a reader returns end of file.
 
 import builtins
 import collections
-import hashlib
 import io
 import os
 
 from .core.archon_core import ArchonEngine, CompressionMode
 from .core.entropy_coder import (
-    EntropyCoder, decode_verified, default_block_size, encode_block, level_for, resolve_codec,
+    EntropyCoder, decode_verified, default_block_size, encode_record, level_for, resolve_codec,
 )
 from .core.resource_limits import ResourceBudget, ResourceLimits
 from .core.worker_pool import WorkerPool
@@ -73,9 +72,9 @@ def _validate_workers(workers):
 
 
 def _encode_record(block, level, codec="zlib"):
-    # zlib, zstd and sha256 release the GIL, so worker threads encode in parallel.
-    data, size, codec = encode_block(EntropyCoder(), block, level, codec)
-    return data, size, codec, hashlib.sha256(data).digest()
+    # zlib, zstd, sha256 and the native codec release the GIL, so worker
+    # threads encode in parallel.
+    return encode_record(EntropyCoder(), block, level, codec)
 
 
 class Compressor:
