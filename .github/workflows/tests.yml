@@ -41,23 +41,3 @@ jobs:
           archon decompress sample.archon -o sample.out --no-progress
           cmp sample.bin sample.out
 
-  dco:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0
-      - name: Every commit is signed off (DCO)
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          missing=0
-          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
-            if ! git show -s --format=%B "$commit" | grep -q '^Signed-off-by: '; then
-              echo "::error::Commit $commit has no Signed-off-by line (git commit -s)"
-              missing=1
-            fi
-          done
-          exit $missing

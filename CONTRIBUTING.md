@@ -34,24 +34,29 @@ Règles :
 - Messages de commit au format `type(portée): résumé`, par exemple
   `fix(codec): ...`, `feat(cli): ...`, `docs: ...`.
 
-## Signature des commits (DCO)
+## Accord de contributeur (CLA)
 
-Chaque commit doit porter une ligne `Signed-off-by` qui certifie le
-[Developer Certificate of Origin 1.1](https://developercertificate.org/) :
-vous avez le droit de soumettre ce code sous la licence du projet.
+Avant la fusion de votre première pull request, vous devez signer
+l'[accord de licence de contributeur](CLA.md). Vous gardez vos droits d'auteur ;
+vous accordez au mainteneur une licence qui lui permet d'utiliser votre
+contribution dans archon-core et dans les éditions complètes d'ARCHON, y
+compris sous d'autres licences.
 
-```sh
-git commit -s -m "fix(codec): ..."
+La signature se fait sur GitHub, une seule fois : un robot commente votre pull
+request ; publiez alors le commentaire
+
+```
+I have read the CLA Document and I hereby sign the CLA
 ```
 
-Une pull request dont un commit n'est pas signé ne peut pas être fusionnée.
+Elle couvre toutes vos contributions futures. Si vous contribuez dans le
+cadre de votre travail, vérifiez d'abord que votre employeur l'autorise.
 
 ## Licence des contributions
 
-Le projet est sous [Apache License 2.0](LICENSE). Conformément à sa section 5,
-toute contribution soumise est publiée sous cette même licence. Le code de ce
-dépôt est aussi utilisé dans les éditions complètes d'ARCHON publiées par le
-mainteneur, ce que la licence Apache 2.0 permet.
+archon-core est publié sous [Apache License 2.0](LICENSE). Le CLA permet en
+plus au mainteneur de réutiliser les contributions dans les éditions
+propriétaires d'ARCHON.
 
 ## Comment le dépôt est maintenu
 

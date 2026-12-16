@@ -112,7 +112,8 @@ Les tests JavaScript s'exécutent automatiquement si Node.js 20+ est installé.
 
 Les contributions sont les bienvenues : corrections, performances du codec,
 nouveaux clients, documentation. Lisez [CONTRIBUTING.md](CONTRIBUTING.md) —
-chaque commit doit être signé (`git commit -s`, Developer Certificate of Origin).
+une signature unique de l'[accord de contributeur (CLA)](CLA.md) est demandée
+sur votre première pull request.
 
 Failles de sécurité : voir [SECURITY.md](SECURITY.md), pas d'issue publique.
 
