@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from archon.config.archon_config import GlobalConfig
 from archon.core.archon_core import ArchonEngine
+from archon.core import native
 from archon.core.entropy_coder import EntropyCoder
 from archon.core.resource_limits import LimitExceeded, ResourceBudget, ResourceLimits
 from archon.core.worker_pool import CancelledError, WorkerPool
@@ -244,6 +245,16 @@ class ResourceLimitTests(unittest.TestCase):
             list(decoder.decode_range(path, 0, 0))
 
 
+def python_codec(test):
+    """Run ``test`` on the Python block codec even when archon-native is installed.
+
+    These tests inject faults and barriers through EntropyCoder.encode/decode;
+    the native codec does the same work without calling them.
+    """
+    return patch.object(native, "DECODE_CODECS", frozenset())(
+        patch.object(native, "ENCODE_CODECS", frozenset())(test))
+
+
 class ParallelCompressionTests(unittest.TestCase):
     def test_worker_pool_runs_in_parallel_reports_errors_and_cancels(self):
         pool = WorkerPool(3, thread_name_prefix="archon-test")
@@ -296,6 +307,7 @@ class ParallelCompressionTests(unittest.TestCase):
         self.assertLessEqual(engine._worker_count(1024 * 1024), 15)
         self.assertEqual(ArchonEngine({"max_threads": 1000})._worker_count(1), 32)
 
+    @python_codec
     def test_real_workers_have_independent_coders_and_ordered_output(self):
         data = b"a" * 64 + bytes(range(64)) + b"z" * 64
         baseline = ArchonEngine({"block_size": 64}).compress(data)
@@ -378,6 +390,7 @@ class ParallelCompressionTests(unittest.TestCase):
         self.assertEqual(pending, [])
         self.assertTrue(all(item == {"wait": True, "cancel_futures": True} for item in shutdown))
 
+    @python_codec
     def test_worker_failure_and_keyboard_interrupt_are_atomic(self):
         folder = Path.cwd() / (".archon-worker-test-" + uuid.uuid4().hex)
         folder.mkdir()
@@ -394,6 +407,7 @@ class ParallelCompressionTests(unittest.TestCase):
             self.assertEqual(engine.compression_history, [])
 
 
+    @python_codec
     def test_parallel_decompression_is_concurrent_and_ordered(self):
         data = bytes(range(256)) * 64
         archive = ArchonEngine({"block_size": 100}).compress(data)
@@ -417,6 +431,7 @@ class ParallelCompressionTests(unittest.TestCase):
         self.assertEqual(len(coders), math.ceil(len(data) / 100))
         self.assertNotIn(engine.entropy_coder, coders)
 
+    @python_codec
     def test_parallel_decompression_failures_preserve_destination(self):
         folder = Path.cwd() / (".archon-worker-test-" + uuid.uuid4().hex)
         folder.mkdir()

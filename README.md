@@ -90,6 +90,19 @@ Voir `exemples/protocole_bibliotheque.py` pour l'API complète.
 (avec `zstd.js` et `lzma.js`), sans serveur. Le SDK npm se construit avec
 `packaging/sdk/build.sh`.
 
+### Accélération native (Rust)
+
+```sh
+python -m pip install ./native .     # ou : pip install "archon-core[native]"
+archon edition                        # affiche « Native codec: archon-native … »
+```
+
+Le module `archon-native` (Rust) encode les blocs zstd et vérifie/décode les
+blocs raw, zlib et zstd hors du verrou de Python : mêmes archives, mêmes
+refus (fuzzing différentiel), jusqu'à +50 % sur les petits blocs. Sans lui,
+ou avec `ARCHON_NATIVE=0`, ARCHON fonctionne en Python pur. Détails :
+[`native/README.md`](native/README.md).
+
 ## Documentation
 
 - [`docs/format-v2.rst`](docs/format-v2.rst) — spécification du format

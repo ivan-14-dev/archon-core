@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from archon.config.archon_config import ConfigManager, GlobalConfig, LogLevel
+from archon.core import native
 from archon.core.archon_core import ArchonEngine, CompressionMode, CompressionResult
 from archon.format.container import ArchonContainer
 from archon.processors.hybrid_modeler import HybridModeler
@@ -26,6 +27,16 @@ class BoundedReader(io.BytesIO):
 class ShortWriter(io.BytesIO):
     def write(self, data):
         return super().write(data[:7])
+
+
+def python_codec(test):
+    """Run ``test`` on the Python block codec even when archon-native is installed.
+
+    These tests inject faults and barriers through EntropyCoder.encode/decode;
+    the native codec does the same work without calling them.
+    """
+    return patch.object(native, "DECODE_CODECS", frozenset())(
+        patch.object(native, "ENCODE_CODECS", frozenset())(test))
 
 
 class ReliableCoreTests(unittest.TestCase):
@@ -110,6 +121,7 @@ class ReliableCoreTests(unittest.TestCase):
                 self.assertEqual(output.read_bytes(), b"valuable original")
                 self.assertEqual(list(Path(folder).iterdir()), [output])
 
+    @python_codec
     def test_compression_failure_preserves_output(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "output"

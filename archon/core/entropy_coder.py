@@ -18,6 +18,8 @@ import hashlib
 import zlib
 from typing import Dict
 
+from . import native
+
 try:
     import lzma as _lzma
 except ImportError:  # Python built without liblzma
@@ -137,8 +139,25 @@ def _costly(codec, level):
     return codec in ("zlib", "lzma") or level >= 4
 
 
+def _native_encode(coder, block, level, codec, checksum):
+    payload, size, wire, digest = native.encode(block, level, codec, checksum)
+    coder.performance_stats["raw_usage" if wire == "raw" else f"{codec}_usage"] += size
+    coder.performance_stats["total_symbols"] += size
+    return payload, size, wire, digest
+
+
+def encode_record(coder, block, level, codec="zlib"):
+    """Return (encoded, original size, wire codec, SHA-256 of the encoded payload)."""
+    if native.can_encode(block, level, codec):
+        return _native_encode(coder, block, level, codec, True)
+    encoded, size, wire = encode_block(coder, block, level, codec)
+    return encoded, size, wire, hashlib.sha256(encoded).digest()
+
+
 def encode_block(coder, block, level, codec="zlib"):
     """Return an (encoded, original size, wire codec) record, raw if not smaller."""
+    if native.can_encode(block, level, codec):
+        return _native_encode(coder, block, level, codec, False)[:3]
     if _costly(codec, level) and looks_incompressible(block):
         coder.performance_stats["raw_usage"] += len(block)
         coder.performance_stats["total_symbols"] += len(block)
@@ -152,6 +171,8 @@ def decode_verified(coder, payload, original_size, codec, checksum):
 
     Thread-safe for a shared coder: decoding keeps no state.
     """
+    if native.can_decode(payload, original_size, codec, checksum):
+        return native.decode_verified(payload, original_size, codec, checksum)
     if hashlib.sha256(payload).digest() != checksum:
         raise ValueError("ARCHON block checksum mismatch")
     return coder.decode(payload, original_size, {"coder": codec})
@@ -363,6 +384,8 @@ class EntropyCoder:
             raise ValueError("Encoded block must be bytes")
         if len(encoded_data) > self.MAX_COMPRESSED_SIZE:
             raise ValueError("Encoded block exceeds the size limit")
+        if native.can_decode(encoded_data, original_size, codec):
+            return native.decode(encoded_data, original_size, codec)
         if codec == "raw":
             if len(encoded_data) != original_size:
                 raise ValueError("Raw block size mismatch")

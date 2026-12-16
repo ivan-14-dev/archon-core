@@ -343,6 +343,12 @@ def edition_command(as_json):
         else:
             needed = editions.lowest_edition(feature.name)
             click.echo(f"  - {feature.name:<9} (edition {needed.name}: pip install {needed.distribution})")
+    native = info["native"]
+    if native["available"]:
+        click.echo(f"Native codec: archon-native {native['version']} (zstd {native['zstd']}; "
+                   f"encodes {', '.join(native['encodes'])}, decodes {', '.join(native['decodes'])})")
+    else:
+        click.echo(f"Native codec: {native['reason']}")
 
 
 _progress_option = click.option(
