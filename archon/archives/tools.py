@@ -60,7 +60,9 @@ def _run(command, progress=None, capture=True):
         process.kill()
         process.wait()
         raise
-    return process.returncode, (output or b"").decode("utf-8", "replace")
+    # Windows tools end lines with \r\n: parsers split on "\n" only.
+    text = (output or b"").decode("utf-8", "replace")
+    return process.returncode, text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _last_lines(text, count=3):

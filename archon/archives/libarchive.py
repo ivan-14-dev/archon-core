@@ -14,6 +14,7 @@ import os
 import sys
 import threading
 
+from . import rar
 from .errors import ArchiveError, PasswordRequired, UnsupportedArchive
 from .model import Entry
 
@@ -241,6 +242,15 @@ class Reader:
         finally:
             self.library.archive_read_free(handle)
 
+    def _data_error(self, handle):
+        error = _error(self.library, handle, self.password)
+        # libarchive 3.7 reads the encrypted files of a RAR5 archive as if they
+        # were not, then fails on a checksum: report it as encrypted, not damaged.
+        if type(error) is ArchiveError and self.paths and rar.encrypted(self.paths[0]):
+            return UnsupportedArchive("libarchive: this RAR archive is encrypted, "
+                                      "which libarchive cannot decrypt")
+        return error
+
     def _data(self, handle, entry):
         """The data of ``entry``; a short read is an error, never a smaller
         file (libarchive ends a member cut at the end of a volume quietly)."""
@@ -256,7 +266,7 @@ class Reader:
                     continue
                 if count == _WARN:
                     break
-                raise _error(library, handle, self.password)
+                raise self._data_error(handle)
             total += count
             if self.progress is not None:
                 self.progress(max(0, library.archive_filter_bytes(handle, -1)))
