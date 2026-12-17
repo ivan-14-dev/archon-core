@@ -333,6 +333,24 @@ class TestInterfaces(unittest.TestCase):
         self.assertIn(server.server_address[0], ("127.0.0.1", "::1"))
         return connection
 
+    def test_network_addresses_are_not_loopback(self):
+        from archon.api.streaming_api import _loopback
+        for host in ("localhost", "127.0.0.1", "127.1.2.3", "::1", "[::1]"):
+            self.assertTrue(_loopback(host), host)
+        for host in ("0.0.0.0", "::", "192.168.1.5", "example.org"):
+            self.assertFalse(_loopback(host), host)
+
+    def test_server_start_does_not_resolve_its_name(self):
+        # HTTPServer.server_bind() calls socket.getfqdn(), which can block for
+        # seconds (macOS runners); the local server must not depend on it.
+        self.make_archive()
+        with patch("socket.getfqdn", side_effect=AssertionError("reverse DNS lookup")):
+            connection = self.start_server()
+        connection.request("GET", "/info")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        response.read()
+
     def test_http_ranges_errors_and_framing(self):
         self.make_archive()
         connection = self.start_server()

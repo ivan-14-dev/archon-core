@@ -667,6 +667,21 @@ class _Writer:
         parts = _safe_parts(name)
         return os.path.join(self.root, *parts) if parts else None
 
+    def _through_link(self, path):
+        """True when ``path`` lies below a link created under the root (any
+        kind: a Windows file link to a folder is not a directory either)."""
+        relative = os.path.relpath(path, self.root)
+        current = self.root
+        for part in relative.split(os.sep):
+            if part in ("", os.curdir):
+                continue
+            current = os.path.join(current, part)
+            if os.path.islink(current):
+                return True
+            if not os.path.lexists(current):
+                return False
+        return False
+
     def _folder(self, path):
         try:
             os.makedirs(path, exist_ok=True)
@@ -730,6 +745,8 @@ class _Writer:
             if not target or os.path.isabs(target) or target.startswith(("/", "\\")) \
                     or (len(target) > 1 and target[1] == ":"):
                 raise UnsafeArchive(f"link to an absolute path in the archive: {entry.name} -> {target}")
+            if self._through_link(parent):
+                raise UnsafeArchive(f"link inside a linked folder in the archive: {entry.name}")
             self._folder(parent)
             if os.path.realpath(parent) != os.path.normpath(parent):
                 raise UnsafeArchive(f"link inside a linked folder in the archive: {entry.name}")
@@ -740,7 +757,8 @@ class _Writer:
                     raise ArchiveError(f"conflicting entries in the archive: {entry.name}")
                 os.remove(path)
             try:
-                os.symlink(target, path)
+                # Windows needs to know that a link points to a folder.
+                os.symlink(target, path, target_is_directory=os.path.isdir(os.path.join(parent, target)))
             except OSError:
                 if not _WINDOWS:
                     raise

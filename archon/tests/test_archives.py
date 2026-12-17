@@ -10,6 +10,7 @@ import json
 import lzma
 import os
 import stat
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -260,6 +261,12 @@ class SafetyTests(ArchiveTestCase):
         self.assertRefused(self.tar(("d/e/up", tarfile.SYMTYPE, "../.."),
                                     ("d/e/up/x", tarfile.SYMTYPE, "../pwned")))
 
+    def test_link_through_a_file_link_is_refused(self):
+        # What Windows does with a folder link created as a file link: the
+        # second link sits "inside" a link that is not a directory.
+        self.assertRefused(self.tar(("f", tarfile.REGTYPE, ""), ("d/e/up", tarfile.SYMTYPE, "../../f"),
+                                    ("d/e/up/x", tarfile.SYMTYPE, "../pwned")))
+
     def test_absolute_names_become_relative(self):
         result = self.extract(self.tar(("/tmp/pwned", tarfile.REGTYPE, "")))
         self.assertEqual((result.output / "pwned").read_bytes(), b"pwned")
@@ -424,6 +431,12 @@ class ToolTests(ArchiveTestCase):
             names = {entry.name for entry in archives.entries(FIXTURES / archive, password=password).entries}
             self.assertTrue(set(files) <= names, names)
 
+    def test_tool_output_line_endings_are_normalised(self):
+        # Windows tools write \r\n; listings are parsed on "\n" and blank lines.
+        script = "import sys; sys.stdout.buffer.write(b'Path = a\\r\\n\\r\\nPath = b\\r\\n\\rc')"
+        code, output = tools._run([sys.executable, "-c", script])
+        self.assertEqual((code, output), (0, "Path = a\n\nPath = b\n\nc"))
+
     def test_7zip(self):
         self.check(tools.SevenZipTool, "aes_headers.7z", ["docs/readme.txt", "docs/empty.txt"], "Secret")
 
@@ -513,3 +526,28 @@ class CommandLineTests(ArchiveTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RarEncryptionScanTests(unittest.TestCase):
+    """archon.archives.rar tells encrypted RAR archives from damaged ones."""
+
+    def test_fixtures(self):
+        from archon.archives import rar
+        expected = {"v4.rar": False, "v5.rar": False, "v5_enc.rar": True, "v5_hp.rar": True,
+                    "vol4.part1.rar": False}
+        for name, value in expected.items():
+            with self.subTest(name):
+                self.assertIs(rar.encrypted(FIXTURES / name), value)
+
+    def test_hostile_or_foreign_input_is_not_encrypted(self):
+        from archon.archives import rar
+        source = (FIXTURES / "v5_enc.rar").read_bytes()
+        samples = [b"", b"not a rar", rar.RAR5_SIGNATURE, rar.RAR5_SIGNATURE + b"\xff" * 64,
+                   rar.RAR4_SIGNATURE + b"\0" * 3, source[:12]]
+        with tempfile.TemporaryDirectory() as folder:
+            for index, data in enumerate(samples):
+                path = Path(folder) / f"{index}.rar"
+                path.write_bytes(data)
+                with self.subTest(index):
+                    self.assertFalse(rar.encrypted(path))
+            self.assertFalse(rar.encrypted(Path(folder) / "missing.rar"))
