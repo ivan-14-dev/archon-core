@@ -11,6 +11,7 @@ import base64
 import hashlib
 import html
 import http.server
+import ipaddress
 import socketserver
 import json
 import mimetypes
@@ -205,6 +206,16 @@ def player_page(file_path, media_type):
     ).encode("utf-8")
 
 
+def _loopback(host):
+    """True for names and addresses that stay on this machine."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
 class _LocalHTTPServer(http.server.ThreadingHTTPServer):
     """ThreadingHTTPServer without the reverse DNS lookup of server_bind().
 
@@ -213,7 +224,9 @@ class _LocalHTTPServer(http.server.ThreadingHTTPServer):
     """
 
     def server_bind(self):
-        socketserver.TCPServer.server_bind(self)
+        # Plain HTTP by design: a local player, on loopback by default; a
+        # warning is printed when it listens on a network address.
+        socketserver.TCPServer.server_bind(self)  # NOSONAR
         host, port = self.server_address[:2]
         self.server_name, self.server_port = host, port
 
@@ -433,6 +446,9 @@ class ArchonStreamingAPI:
             host = f"[{self.host}]" if ":" in self.host else self.host
             print(f"Player: http://{host}:{server.server_port}/ (seekable media: /media)",
                   file=sys.stderr)
+            if not _loopback(self.host):
+                print("Warning: plain HTTP on a network address; anyone on the network can read "
+                      "the stream. For remote access, use the ARCHON service over HTTPS.", file=sys.stderr)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

@@ -27,42 +27,56 @@ def _vint(data, position):
     raise ValueError("truncated or invalid RAR5 integer")
 
 
+def _rar5_header(file, offset):
+    """(header kind, extra area, offset of the next header), or None at the end."""
+    file.seek(offset)
+    head = file.read(4 + 3)          # CRC32, then the header size (a short integer)
+    if len(head) < 5:
+        return None
+    size, start = _vint(head, 4)
+    if size == 0 or size > 2 * 1024 * 1024:
+        return None
+    file.seek(offset + start)
+    header = file.read(size)
+    if len(header) < size:
+        return None
+    kind, position = _vint(header, 0)
+    flags, position = _vint(header, position)
+    extra = data = 0
+    if flags & _RAR5_EXTRA:
+        extra, position = _vint(header, position)
+    if flags & _RAR5_DATA:
+        data, _ = _vint(header, position)
+    area = header[size - extra:] if 0 < extra <= size else b""
+    return kind, area, offset + start + size + data
+
+
+def _rar5_crypt_record(area):
+    """True if a file or service header's extra area holds an encryption record."""
+    cursor = 0
+    while cursor < len(area):
+        record, cursor = _vint(area, cursor)
+        end = cursor + record
+        if record == 0 or end > len(area):
+            return False
+        if _vint(area, cursor)[0] == _RAR5_CRYPT_RECORD:
+            return True
+        cursor = end
+    return False
+
+
 def _rar5(file, offset):
     for _ in range(_MAX_HEADERS):
-        file.seek(offset)
-        head = file.read(4 + 3)          # CRC32, then a size of at most 3 bytes in practice
-        if len(head) < 5:
+        header = _rar5_header(file, offset)
+        if header is None:
             return False
-        size, start = _vint(head, 4)
-        if size == 0 or size > 2 * 1024 * 1024:
-            return False
-        file.seek(offset + start)
-        header = file.read(size)
-        if len(header) < size:
-            return False
-        kind, position = _vint(header, 0)
-        flags, position = _vint(header, position)
-        extra = data = 0
-        if flags & _RAR5_EXTRA:
-            extra, position = _vint(header, position)
-        if flags & _RAR5_DATA:
-            data, position = _vint(header, position)
+        kind, area, offset = header
         if kind == _RAR5_ENCRYPTION:
             return True                  # headers themselves are encrypted
         if kind == _RAR5_END:
             return False
-        if kind in (_RAR5_FILE, _RAR5_SERVICE) and 0 < extra <= size:
-            area, cursor = header[size - extra:], 0
-            while cursor < len(area):
-                record, cursor = _vint(area, cursor)
-                end = cursor + record
-                if record == 0 or end > len(area):
-                    break
-                record_type, _ = _vint(area, cursor)
-                if record_type == _RAR5_CRYPT_RECORD:
-                    return True
-                cursor = end
-        offset += start + size + data
+        if kind in (_RAR5_FILE, _RAR5_SERVICE) and _rar5_crypt_record(area):
+            return True
     return False
 
 
